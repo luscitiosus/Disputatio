@@ -1,0 +1,4 @@
+mcp>=2.3,<3
+httpx2
+beautifulsoup4
+uvicorn
