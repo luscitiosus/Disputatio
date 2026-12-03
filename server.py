@@ -7,7 +7,8 @@ import os
 
 import uvicorn
 from mcp.server import MCPServer
-from starlette.responses import PlainTextResponse
+from starlette.concurrency import run_in_threadpool
+from starlette.responses import JSONResponse, PlainTextResponse
 
 import sep
 
@@ -81,6 +82,24 @@ def bibliografia(entrada: str, filtro: str = "", desde: int = 0) -> str:
 @mcp.custom_route("/", methods=["GET"])
 async def health(_):
     return PlainTextResponse("Disputatio: conector MCP en /mcp")
+
+
+def _diagnostico() -> dict:
+    """Comprueba la lectura de la SEP con una entrada fija; solo devuelve recuentos."""
+    try:
+        res = sep.search("free will", 5)
+        e = sep.entry("freewill")
+        return {"busqueda": [slug for slug, _ in res], "titulo": e["title"], "autoria": e["authors"],
+                "publicacion": e["pubinfo"][:200],
+                "apartados": [[s["id"], s["title"], len(s["text"])] for s in e["sections"]],
+                "referencias": len(e["bibliography"]), "relacionadas": len(e["related"])}
+    except sep.SepError as err:
+        return {"error": str(err)}
+
+
+@mcp.custom_route("/diagnostico", methods=["GET"])
+async def diagnostico(_):
+    return JSONResponse(await run_in_threadpool(_diagnostico))
 
 
 app = mcp.streamable_http_app(host="0.0.0.0", stateless_http=True, json_response=True)
